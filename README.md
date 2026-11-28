@@ -52,7 +52,7 @@ One row per game, with a header row and a column per player:
   the player columns.)
 - **Player columns**: the deck that player used. Blank = they sat out.
   `unknown` = they played but the deck wasn't recorded.
-- **Date**: `before 2026` marks older games with no exact date. They count everywhere
+- **Date**: leave it blank if the date isn't known. Undated games count everywhere
   except Wins by month and the game-night count.
 - **Guests**: anyone not in `CORE_PLAYERS` (top of app.js) is hidden unless the
   site's Guests toggle is on.

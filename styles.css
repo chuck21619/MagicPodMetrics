@@ -254,3 +254,4 @@ td.pcell.won {
 .guest-toggle { font-size: 14px; font-weight: 600; color: var(--text-primary); }
 .guest-toggle input { accent-color: var(--text-secondary); }
 @media (max-width: 520px) { .pal-opt.guest-toggle input { display: inline-block; } } /* keep the checkbox even where palette radios hide */
+.undated { color: var(--text-muted); font-style: italic; }

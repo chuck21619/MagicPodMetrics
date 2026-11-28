@@ -58,7 +58,7 @@ function parseGames(rows) {
   const players = header.slice(start);
   const cell = (r, k) => (col[k] == null ? "" : (r[col[k]] || "").trim());
   return rows.slice(1)
-    .filter((r) => cell(r, "date"))
+    .filter((r) => r.some((c) => (c || "").trim())) // a blank Date is fine: it means the date isn't known
     .map((r) => {
       const g = { date: parseDate(cell(r, "date")), dateText: cell(r, "date"), note: cell(r, "note"), players: [], deckOf: {} };
       players.forEach((p, i) => {
@@ -416,7 +416,7 @@ function render(stats) {
     `<thead><tr><th>#</th><th>Date</th>${cols.map((p) => `<th class="pcol" style="--pc:${colorMap[p]}"><span class="swatch" style="background:${colorMap[p]}"></span>${cap(p)}</th>`).join("")}</tr></thead><tbody>` +
     recent.map((g) => `<tr class="${g.finished ? "" : "nowin"}">
       <td class="num">${g.index}</td>
-      <td>${esc(g.dateText)}${g.finished ? "" : '<span class="tag nowin-tag">no winner</span>'}${g.note ? `<span class="tag">${esc(g.note)}</span>` : ""}</td>
+      <td>${g.dateText ? esc(g.dateText) : '<span class="undated">date unknown</span>'}${g.finished ? "" : '<span class="tag nowin-tag">no winner</span>'}${g.note ? `<span class="tag">${esc(g.note)}</span>` : ""}</td>
       ${cols.map((p) => {
         const deck = g.deckOf[p] || "—";
         const won = g.winners.includes(p);
@@ -460,7 +460,7 @@ function lineOptions(opts, finished, scales, suffix = "") {
         ...opts.plugins.tooltip,
         itemSort: (a, b) => (b.dataset.exact[b.dataIndex] ?? -1) - (a.dataset.exact[a.dataIndex] ?? -1),
         callbacks: {
-          title: (items) => { const g = finished[items[0].dataIndex]; return `Game #${g.index} · ${g.dateText} · won by ${g.winners.map(cap).join(" & ")}`; },
+          title: (items) => { const g = finished[items[0].dataIndex]; return `Game #${g.index} · ${g.dateText || "date unknown"} · won by ${g.winners.map(cap).join(" & ")}`; },
           label: (c) => { const v = c.dataset.exact[c.dataIndex]; return ` ${c.dataset.label}: ${v ?? "–"}${v != null ? suffix : ""}`; },
         },
       },

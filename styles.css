@@ -11,11 +11,12 @@
   --series-1: #7357d8;
   --series-2: #b38700;
   --series-3: #14a07f;
-  --series-4: #eda100;
-  --series-5: #e87ba4;
-  --series-6: #008300;
-  --series-7: #6250d6;
-  --series-8: #e34948;
+  /* 4-7: guests (only shown with the Guests toggle) */
+  --series-4: #e34948;
+  --series-5: #2a78d6;
+  --series-6: #5d8a00;
+  --series-7: #d55181;
+  --series-8: #8a6a3f;
   --good: #0a7d0a;
   --bad: #c62828;
 }
@@ -33,11 +34,11 @@
     --series-1: #8a6fe0;
     --series-2: #b38700;
     --series-3: #1aa889;
-    --series-4: #c98500;
-    --series-5: #d55181;
-    --series-6: #0ca30c;
-    --series-7: #9085e9;
-    --series-8: #e66767;
+    --series-4: #e66767;
+    --series-5: #3987e5;
+    --series-6: #6f9e0a;
+    --series-7: #d55181;
+    --series-8: #a0804f;
     --good: #2fb52f;
     --bad: #ef6b6b;
   }
@@ -222,11 +223,11 @@ td.pcell.won {
 
 /* ---- Palette picker ---- */
 /* Each palette sets the first three player colors; validated for colorblind separation in light and dark. */
-.viz-root[data-palette="classic"] { --series-1: #2a78d6; --series-2: #eb6834; --series-3: #1baf7a; }
-.viz-root[data-palette="bright"]  { --series-1: #2a62d0; --series-2: #d55181; --series-3: #b38700; }
+.viz-root[data-palette="classic"] { --series-1: #2a78d6; --series-2: #eb6834; --series-3: #1baf7a; --series-4: #7357d8; --series-5: #b38700; --series-6: #d55181; --series-7: #5d8a00; }
+.viz-root[data-palette="bright"]  { --series-1: #2a62d0; --series-2: #d55181; --series-3: #b38700; --series-4: #14a07f; --series-5: #e34948; --series-6: #7357d8; --series-7: #eb6834; }
 @media (prefers-color-scheme: dark) {
-  .viz-root[data-palette="classic"] { --series-1: #3987e5; --series-2: #d95926; --series-3: #199e70; }
-  .viz-root[data-palette="bright"]  { --series-1: #3d7be8; --series-2: #d55181; --series-3: #b38700; }
+  .viz-root[data-palette="classic"] { --series-1: #3987e5; --series-2: #d95926; --series-3: #199e70; --series-4: #8a6fe0; --series-5: #b38700; --series-6: #d55181; --series-7: #6f9e0a; }
+  .viz-root[data-palette="bright"]  { --series-1: #3d7be8; --series-2: #d55181; --series-3: #b38700; --series-4: #1aa889; --series-5: #e66767; --series-6: #8a6fe0; --series-7: #d95926; }
 }
 .palette-pick { display: flex; gap: 4px; border: 0; margin: 0; padding: 0; }
 .pal-opt {
@@ -248,3 +249,8 @@ td.pcell.won {
   font-size: 10px; font-weight: 700; text-transform: none; letter-spacing: 0.02em;
   color: var(--text-secondary); border: 1px solid color-mix(in srgb, var(--pc) 60%, var(--border));
 }
+
+/* ---- Guests toggle ---- */
+.guest-toggle { font-size: 14px; font-weight: 600; color: var(--text-primary); }
+.guest-toggle input { accent-color: var(--text-secondary); }
+@media (max-width: 520px) { .pal-opt.guest-toggle input { display: inline-block; } } /* keep the checkbox even where palette radios hide */

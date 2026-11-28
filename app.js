@@ -5,6 +5,8 @@ const AUTO_REFRESH_MS = 60_000;
 // Paste the Apps Script web app URL here (ends in /exec) to enable "Log a game".
 const APPS_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbzaWB3jRP8Wzl5hb5yxrqCiWSBC-h3bIPTOULtarogRVSR5HzmpBe_mOoJ02xL9LJGAbA/exec";
 const ROLLING_WINDOW = 10;
+// The pod. Everyone else is a guest, hidden unless the Guests toggle is on.
+const CORE_PLAYERS = ["chuck", "dustin", "pk"];
 const NO_WINNER = new Set(["", "dnf", "did not finish", "no one", "none", "draw", "n/a"]);
 
 // ---- Fetching -----------------------------------------------------------
@@ -133,7 +135,7 @@ function computeStats(games) {
     }
   }
 
-  const nights = new Set(games.map((g) => g.dateText)).size;
+  const nights = new Set(games.filter((g) => g.date).map((g) => g.dateText)).size; // undated games aren't a night
   return { players, games, finished, per, streak, nights, first };
 }
 
@@ -144,11 +146,16 @@ let colorMap = {};
 function css(name) {
   return getComputedStyle(document.querySelector(".viz-root")).getPropertyValue(name).trim();
 }
+// The pod first, then guests, each by name.
+const isCore = (p) => CORE_PLAYERS.includes(p);
+const podFirst = (players) => [...players.filter(isCore).sort(), ...players.filter((p) => !isCore(p)).sort()];
 function assignColors(players) {
-  // Fixed order by player name so a player keeps their color across updates.
+  // Fixed order so a player keeps their color across updates.
   colorMap = {};
-  players.forEach((p, i) => { colorMap[p] = css(`--series-${(i % 8) + 1}`); });
+  podFirst(players).forEach((p, i) => { colorMap[p] = css(`--series-${(i % 8) + 1}`); });
 }
+let showGuests = localStorage.getItem("magicpod.guests") === "1";
+const visiblePlayers = (players) => podFirst(showGuests ? players : players.filter(isCore));
 function baseOptions() {
   const text = css("--text-secondary");
   const grid = css("--grid");
@@ -246,8 +253,9 @@ Chart.Tooltip.positioners.beside = function (items) {
 const pct = (w, g) => (g ? (100 * w) / g : 0);
 
 function render(stats) {
-  const { players, games, finished, per, streak, nights } = stats;
-  assignColors(players);
+  const { games, finished, per, streak, nights } = stats;
+  assignColors(stats.players);
+  const players = visiblePlayers(stats.players);
   const opts = baseOptions();
   const surface = css("--surface-1");
 
@@ -273,6 +281,8 @@ function render(stats) {
 
   // Win rate (horizontal bar)
   const sorted = [...players].sort((a, b) => pct(per[b].wins, per[b].games) - pct(per[a].wins, per[a].games));
+  // Room for each bar: 3 players fit the default height, more players grow it.
+  document.getElementById("winRateChart").parentElement.style.height = `${Math.max(200, 44 * players.length + 50)}px`;
   draw("winRateChart", {
     type: "bar",
     data: {
@@ -385,12 +395,14 @@ function render(stats) {
 
   // Recent games table
   const recent = games.slice(-15).reverse();
+  // Columns: the pod always, guests only if they played in these games.
+  const cols = players.filter((p) => isCore(p) || recent.some((g) => g.players.includes(p)));
   // Going first
   const F = stats.first;
   const fmtRate = (w, g) => (g ? `${Math.round(pct(w, g))}%` : "–");
   document.getElementById("firstPlayer").innerHTML =
       `<div class="streak-row streak-head first-row"><span>Player</span><span>Went first</span><span>Win rate going first</span><span>Win rate otherwise</span></div>` +
-      players.map((p) => {
+      players.filter((p) => F.per[p].firstGames + F.per[p].otherGames).map((p) => {
         const s = F.per[p];
         return `<div class="streak-row first-row" style="--pc:${colorMap[p]}">
           <span class="sname"><span class="swatch" style="background:${colorMap[p]}"></span>${esc(cap(p))}</span>
@@ -401,11 +413,11 @@ function render(stats) {
       }).join("");
 
   document.getElementById("recentTable").innerHTML =
-    `<thead><tr><th>#</th><th>Date</th>${players.map((p) => `<th class="pcol" style="--pc:${colorMap[p]}"><span class="swatch" style="background:${colorMap[p]}"></span>${cap(p)}</th>`).join("")}</tr></thead><tbody>` +
+    `<thead><tr><th>#</th><th>Date</th>${cols.map((p) => `<th class="pcol" style="--pc:${colorMap[p]}"><span class="swatch" style="background:${colorMap[p]}"></span>${cap(p)}</th>`).join("")}</tr></thead><tbody>` +
     recent.map((g) => `<tr class="${g.finished ? "" : "nowin"}">
       <td class="num">${g.index}</td>
       <td>${esc(g.dateText)}${g.finished ? "" : '<span class="tag nowin-tag">no winner</span>'}${g.note ? `<span class="tag">${esc(g.note)}</span>` : ""}</td>
-      ${players.map((p) => {
+      ${cols.map((p) => {
         const deck = g.deckOf[p] || "—";
         const won = g.winners.includes(p);
         return `<td class="cmd pcell ${won ? "won" : ""} ${deck === "mad" ? "mad" : ""}" style="--pc:${colorMap[p]}">${esc(deck)}${g.first === p ? `<span class="first-tag" title="Went first">1st</span>` : ""}</td>`;
@@ -516,6 +528,13 @@ document.querySelectorAll("input[name=palette]").forEach((r) => r.addEventListen
   applyPalette(r.value);
   if (lastStats) render(lastStats);
 }));
+const guestToggle = document.getElementById("guestToggle");
+guestToggle.checked = showGuests;
+guestToggle.addEventListener("change", () => {
+  showGuests = guestToggle.checked;
+  localStorage.setItem("magicpod.guests", showGuests ? "1" : "");
+  if (lastStats) render(lastStats);
+});
 document.getElementById("sheetLink").href = `https://docs.google.com/spreadsheets/d/${SHEET_ID}/edit#gid=${SHEET_GID}`;
 
 // ---- Log a game form ----------------------------------------------------

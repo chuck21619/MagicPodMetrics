@@ -598,7 +598,6 @@ function renderPlayerRows() {
     formPlayers.splice(+b.dataset.remove, 1);
     renderPlayerRows();
   }));
-  wrap.querySelectorAll(".won:not(.first) input").forEach((c) => c.addEventListener("change", () => { if (c.checked) form.noWinner.checked = false; }));
   // "1st" is optional: clicking the chosen one again clears it.
   wrap.querySelectorAll(".first input").forEach((r) => {
     r.closest("label").addEventListener("pointerdown", () => { r.dataset.was = r.checked ? "1" : ""; });
@@ -612,9 +611,6 @@ document.getElementById("addPlayerBtn").addEventListener("click", () => {
   form.newPlayer.value = "";
 });
 form.newPlayer.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); document.getElementById("addPlayerBtn").click(); } });
-form.noWinner.addEventListener("change", () => {
-  if (form.noWinner.checked) document.querySelectorAll("#playerRows .won:not(.first) input").forEach((c) => { c.checked = false; });
-});
 document.getElementById("logBtn").addEventListener("click", openLogForm);
 document.getElementById("cancelBtn").addEventListener("click", () => dlg.close());
 // Close when clicking the dimmed area outside the form box. Both press and
@@ -640,7 +636,6 @@ form.addEventListener("submit", async (e) => {
   const fail = (msg) => { formMsg.textContent = msg; formMsg.className = "form-msg error"; };
   if (!APPS_SCRIPT_URL) return fail("Logging isn't set up yet (see README).");
   if (players.length < 2) return fail("Add at least two players.");
-  if (!winners.length && !form.noWinner.checked) return fail("Tick who won, or tick \"No winner\".");
   if (!passcode) return fail("Enter the pod passcode.");
 
   const payload = { passcode, date: `${m}/${d}/${y}`, note: form.note.value.trim(), players, decks, winners, first };

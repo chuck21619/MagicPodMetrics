@@ -389,7 +389,7 @@ function render(stats) {
           <div class="cmd-wins" style="width:${(100 * s.wins) / max}%;background:${colorMap[p]}"></div>
         </div>
       </div>`).join("");
-    return `<div><h3><span class="swatch" style="background:${colorMap[p]}"></span>${cap(p)}</h3>${rows || '<p class="note">No decks yet.</p>'}</div>`;
+    return `<div><h3><span class="swatch" style="background:${colorMap[p]}"></span>${esc(cap(p))}</h3>${rows || '<p class="note">No decks yet.</p>'}</div>`;
   }).join("");
 
   // Recent games table
@@ -412,7 +412,7 @@ function render(stats) {
       }).join("");
 
   document.getElementById("recentTable").innerHTML =
-    `<thead><tr><th>#</th><th>Date</th>${cols.map((p) => `<th class="pcol" style="--pc:${colorMap[p]}"><span class="swatch" style="background:${colorMap[p]}"></span>${cap(p)}</th>`).join("")}</tr></thead><tbody>` +
+    `<thead><tr><th>#</th><th>Date</th>${cols.map((p) => `<th class="pcol" style="--pc:${colorMap[p]}"><span class="swatch" style="background:${colorMap[p]}"></span>${esc(cap(p))}</th>`).join("")}</tr></thead><tbody>` +
     recent.map((g) => `<tr class="${g.finished ? "" : "nowin"}">
       <td class="num">${g.index}</td>
       <td>${g.dateText ? esc(g.dateText) : '<span class="undated">date unknown</span>'}${g.finished ? "" : '<span class="tag nowin-tag">no winner</span>'}${g.note ? `<span class="tag">${esc(g.note)}</span>` : ""}</td>

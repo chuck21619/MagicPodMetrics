@@ -1,7 +1,6 @@
 // ---- Config -------------------------------------------------------------
 const SHEET_ID = "1_MfWXpThGr1jBHWyuX50s2UDzmNB5iG13GLLXrg7SJg";
 const SHEET_GID = "0";
-const AUTO_REFRESH_MS = 60_000;
 // Paste the Apps Script web app URL here (ends in /exec) to enable "Log a game".
 const APPS_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbzaWB3jRP8Wzl5hb5yxrqCiWSBC-h3bIPTOULtarogRVSR5HzmpBe_mOoJ02xL9LJGAbA/exec";
 const ROLLING_WINDOW = 10;
@@ -511,7 +510,6 @@ async function update() {
   }
 }
 
-setInterval(() => { if (!document.hidden) update(); }, AUTO_REFRESH_MS);
 document.addEventListener("visibilitychange", () => { if (!document.hidden) update(); });
 window.matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => lastStats && render(lastStats));
 // ---- Color palette picker ----

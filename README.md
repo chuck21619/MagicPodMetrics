@@ -11,8 +11,9 @@ build step and no backend.
 
 ## Updating
 
-The page reads the whole log when it loads, then re-checks it every 60 seconds
-(and whenever you switch back to the tab). It redraws only if the log changed.
+The page reads the whole log when it loads, then checks it again
+whenever you switch back to the tab and after you log a game. It redraws only if
+the log changed.
 
 ## Logging games from the site
 
@@ -63,7 +64,7 @@ One row per game, with a header row and a column per player:
 
 ## Config
 
-The sheet ID, refresh interval and rolling-window size are at the top of `app.js`.
+The sheet ID and rolling-window size are at the top of `app.js`.
 The sheet must stay shared as "anyone with the link can view".
 
 ## Hosting

@@ -379,7 +379,7 @@ function render(stats) {
 
   // Commanders
   document.getElementById("commanders").innerHTML = players.map((p) => {
-    const decks = Object.entries(per[p].decks).sort((a, b) => b[1].games - a[1].games || b[1].wins - a[1].wins).slice(0, 8);
+    const decks = Object.entries(per[p].decks).sort((a, b) => b[1].games - a[1].games || b[1].wins - a[1].wins).slice(0, 10);
     const max = decks[0]?.[1].games || 1;
     const rows = decks.map(([name, s]) => `
       <div class="cmd-row" title="${esc(name)}: ${s.wins} wins in ${s.games} games">

@@ -627,13 +627,6 @@ const outsideDialog = (e) => {
 let pressedOutside = false;
 dlg.addEventListener("pointerdown", (e) => { pressedOutside = outsideDialog(e); });
 dlg.addEventListener("click", (e) => { if (pressedOutside && outsideDialog(e)) dlg.close(); pressedOutside = false; });
-document.getElementById("changePass").addEventListener("click", (e) => {
-  e.preventDefault();
-  localStorage.removeItem(PASS_KEY);
-  form.passcode.value = "";
-  document.getElementById("passRow").hidden = false;
-});
-
 form.addEventListener("submit", async (e) => {
   e.preventDefault();
   const rows = [...document.querySelectorAll("#playerRows .player-row")];

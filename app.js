@@ -393,7 +393,7 @@ function render(stats) {
   }).join("");
 
   // Recent games table
-  const recent = games.slice(-15).reverse();
+  const recent = games.slice(-10).reverse();
   // Columns: the pod always, guests only if they played in these games.
   const cols = players.filter((p) => isCore(p) || recent.some((g) => g.players.includes(p)));
   // Going first

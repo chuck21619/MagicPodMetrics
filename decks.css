@@ -4,7 +4,7 @@
   .viz-root { --mana-W: #e8d48b; --mana-U: #3987e5; --mana-B: #8f8e86; --mana-R: #e66767; --mana-G: #3faa3f; --mana-C: #b9b7ae; }
 }
 
-.chart.h-tall { height: 420px; }
+.chart.h-tall { height: 520px; }
 
 .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 16px; }
 .tile .label { font-size: 13px; color: var(--text-secondary); }
@@ -45,3 +45,6 @@ td .muted { color: var(--text-muted); font-size: 12px; }
 
 .card-preview { position: fixed; z-index: 50; pointer-events: none; }
 .card-preview img { width: 244px; border-radius: 12px; box-shadow: 0 6px 24px rgb(0 0 0 / 0.35); display: block; }
+/* Let the player buttons drop to a new line on narrow screens (Decks view only). */
+.controls:has(.player-pick:not([hidden])) { flex-wrap: wrap; }
+.player-pick { flex-wrap: wrap; }

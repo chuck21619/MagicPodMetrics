@@ -1,7 +1,10 @@
 // Pulls every public Commander deck for each pod member from Archidekt and writes
-// data/decks.js for decks.html. Run from the repo root:
+// data/decks.js for the Decks view. Run from the repo root:
 //   node scripts/fetch-decks.mjs          only downloads decks changed since the last run
-//   node scripts/fetch-decks.mjs --full   re-downloads everything (refreshes prices)
+//   node scripts/fetch-decks.mjs --full   re-downloads every deck from Archidekt
+// Either way, prices and Commander legality come fresh from Scryfall's daily card file:
+// each card is priced at its cheapest paper printing, and decks that aren't
+// Commander-legal are marked so the page leaves them out.
 // A GitHub Action runs it nightly with --full (.github/workflows/refresh-decks.yml).
 import { writeFileSync, readFileSync, existsSync, mkdirSync } from "node:fs";
 
@@ -126,6 +129,79 @@ for (const player of PLAYERS) {
     await sleep(DELAY_MS);
   }
 }
+
+// ---- Scryfall: cheapest printing and Commander legality ---------------------
+// Streams Scryfall's "default cards" file (every printing, ~80 MB gzipped) and keeps,
+// for each card name in our decks: the lowest paper price across all printings
+// (nonfoil, foil or etched), its Commander legality, and whether the card says a
+// deck can have any number of copies.
+const NOT_CARDS = new Set(["token", "double_faced_token", "emblem", "art_series", "vanguard", "scheme", "planar"]);
+const LEGAL_RANK = { banned: 3, legal: 2, restricted: 1, not_legal: 0 };
+async function loadScryfall(names) {
+  const list = await getJson("https://api.scryfall.com/bulk-data");
+  const bulk = list.data.find((b) => b.type === "default_cards");
+  const res = await fetch(bulk.jsonl_download_uri || bulk.download_uri, { headers: { "User-Agent": "MagicPodMetrics/1.0" } });
+  if (!res.ok) throw new Error(`${res.status} downloading Scryfall card data`);
+  const info = new Map();
+  const handle = (line) => {
+    if (!line.trim()) return;
+    const c = JSON.parse(line);
+    if (!names.has(c.name) || NOT_CARDS.has(c.layout) || c.set_type === "memorabilia") return;
+    const e = info.get(c.name) || { price: Infinity, legal: "not_legal", any: false };
+    const legal = c.legalities?.commander || "not_legal";
+    if (LEGAL_RANK[legal] > LEGAL_RANK[e.legal]) e.legal = legal; // banned wins, then legal
+    const text = c.oracle_text ?? (c.card_faces || []).map((f) => f.oracle_text || "").join("\n");
+    if (/a deck can have (any number of|up to \w+) cards named/i.test(text)) e.any = true;
+    if (c.games?.includes("paper") && !c.digital && !c.oversized && c.border_color !== "gold") {
+      for (const k of ["usd", "usd_foil", "usd_etched"]) {
+        const v = parseFloat(c.prices?.[k]);
+        if (v > 0 && v < e.price) e.price = v;
+      }
+    }
+    info.set(c.name, e);
+  };
+  let buf = "";
+  for await (const chunk of res.body.pipeThrough(new DecompressionStream("gzip")).pipeThrough(new TextDecoderStream())) {
+    buf += chunk;
+    let i;
+    while ((i = buf.indexOf("\n")) >= 0) { handle(buf.slice(0, i)); buf = buf.slice(i + 1); }
+  }
+  handle(buf);
+  return info;
+}
+
+const scry = await loadScryfall(new Set(Object.values(cards).map((c) => c.name)));
+let unmatched = 0;
+for (const c of Object.values(cards)) {
+  const s = scry.get(c.name);
+  if (!s) { unmatched++; continue; } // keep Archidekt's price for the printing in the deck
+  if (Number.isFinite(s.price)) c.price = s.price;
+}
+
+// Commander-legal: exactly 100 cards counting the commander(s), every card legal in
+// Commander, singleton (basics and "any number" cards aside), and inside the
+// commander's color identity. Cards Scryfall doesn't know are given the benefit of the doubt.
+function deckProblem(d) {
+  const size = d.cards.reduce((s, [, q]) => s + q, 0);
+  if (size !== 100) return `${size} cards`;
+  if (!d.commanders.length) return "no commander";
+  const ci = new Set(d.commanders.flatMap((k) => cards[k].ci.split("")));
+  for (const [k, q] of d.cards) {
+    const c = cards[k], s = scry.get(c.name);
+    if (s && s.legal !== "legal") return `${c.name} is ${s.legal.replace("_", " ")}`;
+    if (q > 1 && !c.basic && !s?.any) return `${q} copies of ${c.name}`;
+    if ([...c.ci].some((x) => !ci.has(x))) return `${c.name} is outside the commander's colors`;
+  }
+  return undefined;
+}
+for (const d of decks) {
+  delete d.illegal;
+  const problem = deckProblem(d);
+  if (problem) d.illegal = problem;
+}
+const illegal = decks.filter((d) => d.illegal);
+console.log(`Scryfall: priced ${Object.keys(cards).length - unmatched} cards (${unmatched} not found). ${illegal.length} decks aren't Commander-legal:`);
+for (const d of illegal) console.log(`  ${d.owner} · ${d.name}: ${d.illegal}`);
 
 // One deck / card per line so day-to-day git diffs stay small.
 const J = JSON.stringify;

@@ -256,8 +256,10 @@ td.pcell.won {
 @media (max-width: 520px) { .pal-opt.guest-toggle input { display: inline-block; } } /* keep the checkbox even where palette radios hide */
 .undated { color: var(--text-muted); font-style: italic; }
 
-/* ---- Games / Decks page links ---- */
-.pages { display: flex; gap: 14px; margin-bottom: 6px; font-size: 14px; font-weight: 600; }
+/* ---- Games / Decks view links, beside the title ---- */
+[hidden] { display: none !important; } /* views and per-view controls are switched with the hidden attribute */
+.title-row { display: flex; align-items: baseline; gap: 6px 24px; flex-wrap: wrap; }
+.pages { display: flex; gap: 14px; font-size: 15px; font-weight: 600; }
 .pages a { color: var(--text-muted); text-decoration: none; padding-bottom: 2px; border-bottom: 2px solid transparent; }
 .pages a:hover { color: var(--text-primary); }
 .pages a[aria-current="page"] { color: var(--text-primary); border-bottom-color: var(--text-primary); }

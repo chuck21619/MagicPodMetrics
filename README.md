@@ -71,10 +71,13 @@ The sheet must stay shared as "anyone with the link can view".
 
 It's a static site, so GitHub Pages (or Netlify) can serve it as-is.
 
-## Decks page
+## Decks view
 
-`decks.html` shows stats across every public Commander deck (90+ cards) the pod
-has on Archidekt. Players and their Archidekt usernames are listed at the top of
+The **Decks** link (`index.html#decks`) switches the same page to stats across
+every public, Commander-legal deck the pod has on Archidekt. The two views live
+in one page so switching never reloads it: `app.js` runs Games, `decks.js` runs
+Decks, and `views.js` switches between them (loading the deck data the first
+time Decks opens). Players and their Archidekt usernames are listed at the top of
 [scripts/fetch-decks.mjs](scripts/fetch-decks.mjs).
 
 Archidekt doesn't allow browsers on other sites to read its API, so the deck
@@ -82,12 +85,19 @@ data is downloaded ahead of time into `data/decks.js`. A GitHub Action
 ([.github/workflows/refresh-decks.yml](.github/workflows/refresh-decks.yml))
 does this every night and commits the file only if something changed. To run it
 sooner, open the repo's **Actions** tab > **Refresh deck data** > **Run workflow**,
-or run it locally and push:
+or run it locally and push (run `git pull` first, since the Action commits too):
 
 ```
 node scripts/fetch-decks.mjs          # only decks changed since the last run
-node scripts/fetch-decks.mjs --full   # everything, including fresh prices
+node scripts/fetch-decks.mjs --full   # re-download every deck
 ```
 
+Both also read Scryfall's daily card file for:
+- **Prices**: each card at its cheapest paper printing (TCGplayer market price).
+- **Legality**: a deck counts only with exactly 100 cards (commanders included),
+  no banned or non-Commander cards, one copy of each card (basics and "any number"
+  cards aside), and every card inside the commander's colors. The script prints
+  each deck it leaves out and why.
+
 Role counts (ramp, draw, removal…) come from the Scryfall card tags Archidekt
-returns. Prices are TCGplayer market prices.
+returns.

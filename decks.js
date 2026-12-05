@@ -1,5 +1,7 @@
-// Deck stats page (decks.html). Data comes from data/decks.js, which
-// scripts/fetch-decks.mjs writes from Archidekt (a GitHub Action runs it nightly).
+// Decks view of index.html; views.js loads this file the first time the view opens.
+// Data comes from data/decks.js, which scripts/fetch-decks.mjs writes from Archidekt
+// (a GitHub Action runs it nightly). The palette picker, info popovers and chart
+// hover-dimming reset are shared with the Games view and live in app.js.
 (() => {
 const DATA = window.DECK_DATA;
 const COLORS = ["W", "U", "B", "R", "G"];
@@ -7,8 +9,6 @@ const COLOR_NAME = { W: "White", U: "Blue", B: "Black", R: "Red", G: "Green", C:
 const TYPES = ["Creature", "Planeswalker", "Battle", "Instant", "Sorcery", "Artifact", "Enchantment", "Land"];
 const ROLES = [["ramp", "Ramp"], ["draw", "Card draw"], ["removal", "Removal"], ["wipe", "Board wipes"], ["tutor", "Tutors"]];
 const PLAYER_KEY = "magicpod.deckPlayer";
-const PALETTE_KEY = "magicpod.palette"; // shared with the games page
-const PALETTES = ["jewel", "classic", "bright"];
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
@@ -22,14 +22,17 @@ const imgUrl = (uid) => `https://cards.scryfall.io/normal/front/${uid[0]}/${uid[
 const pips = (ci) => `<span class="pips">${(ci ? ci.split("") : ["C"]).map((c) => `<span class="pip ${c}" title="${COLOR_NAME[c]}">${c}</span>`).join("")}</span>`;
 function css(name) { return getComputedStyle(document.querySelector(".viz-root")).getPropertyValue(name).trim(); }
 
-if (!DATA) { $("status").textContent = "No deck data yet. Run node scripts/fetch-decks.mjs"; return; }
+if (!DATA) { $("deckStatus").textContent = "No deck data yet. Run node scripts/fetch-decks.mjs"; return; }
+// Decks that aren't Commander-legal (wrong size, banned cards…) are left out; fetch-decks.mjs marks them.
+const DECKS = DATA.decks.filter((d) => !d.illegal);
+const hiddenCount = DATA.decks.length - DECKS.length;
 const PLAYERS = DATA.players.map((p) => p.name); // same order as the games page: chuck, dustin, pk
 let colorMap = {};
 const assignColors = () => { colorMap = Object.fromEntries(PLAYERS.map((p, i) => [p, css(`--series-${i + 1}`)])); };
 const swatch = (p) => `<span class="swatch" style="background:${colorMap[p]}"></span>${esc(cap(p))}`;
 
 // ---- Per-deck metrics ---------------------------------------------------
-const metrics = DATA.decks.map((deck) => {
+const metrics = DECKS.map((deck) => {
   const m = { deck, total: 0, lands: 0, creatures: 0, mvSum: 0, spells: 0, price: 0, salt: 0, gc: [], roles: {} };
   ROLES.forEach(([k]) => (m.roles[k] = 0));
   const cmdr = new Set(deck.commanders.map(String));
@@ -81,7 +84,6 @@ function dimOnHover(evt, active, chart) {
   const idx = active.length ? active[0].index : null;
   if (idx !== chart.$hoverIndex) { chart.$hoverIndex = idx; chart.update("none"); }
 }
-Chart.register({ id: "dimReset", afterEvent(chart, args) { if (args.event.type === "mouseout" && chart.$hoverIndex != null) { chart.$hoverIndex = null; chart.update("none"); } } });
 document.addEventListener("pointerdown", (e) => {
   for (const chart of Object.values(charts)) {
     if (!chart || e.target === chart.canvas) continue;
@@ -89,7 +91,8 @@ document.addEventListener("pointerdown", (e) => {
     chart.$hoverIndex = null; chart.setActiveElements([]); chart.tooltip.setActiveElements([], { x: 0, y: 0 }); chart.update("none");
   }
 });
-Chart.Tooltip.positioners.beside = function (items) {
+// Own name, so it doesn't replace the Games view's "beside" positioner.
+Chart.Tooltip.positioners.besideDeck = function (items) {
   if (!items.length) return false;
   const chart = this.chart, area = chart.chartArea, w = this.width || 160, gap = 10;
   if (chart.options.indexAxis === "y") {
@@ -120,13 +123,13 @@ function groupedBars(id, labels, players, valueOf, { unit = "", detail } = {}) {
       ...opts, onHover: dimOnHover, interaction: { mode: "index", intersect: false },
       plugins: {
         ...opts.plugins, legend: { ...opts.plugins.legend, display: players.length > 1 },
-        tooltip: { ...opts.plugins.tooltip, position: "beside", callbacks: { label: (c) => ` ${cap(players[c.datasetIndex])}: ${c.raw}${unit}${detail ? `  (${detail(players[c.datasetIndex], c.dataIndex)})` : ""}` } },
+        tooltip: { ...opts.plugins.tooltip, position: "besideDeck", callbacks: { label: (c) => ` ${cap(players[c.datasetIndex])}: ${c.raw}${unit}${detail ? `  (${detail(players[c.datasetIndex], c.dataIndex)})` : ""}` } },
       },
       scales: { x: { grid: { display: false } }, y: { beginAtZero: true, ticks: { callback: (v) => v + unit } } },
     },
   });
 }
-// Horizontal bars stacked by player: how many of each player's decks run the card.
+// Horizontal bars, one per player: share of that player's decks running the card.
 function cardBars(id, rows, players) {
   const opts = baseOptions(), surface = css("--surface-1");
   draw(id, {
@@ -134,20 +137,20 @@ function cardBars(id, rows, players) {
     data: {
       labels: rows.map((u) => u.c.name),
       datasets: players.map((p) => ({
-        label: cap(p), data: rows.map((u) => u.byPlayer[p] || 0),
+        label: cap(p), data: rows.map((u) => +u.share(p).toFixed(1)),
         baseColor: colorMap[p], backgroundColor: dim(colorMap[p]), hoverBackgroundColor: dim(colorMap[p]),
-        borderColor: surface, borderWidth: { top: 0, bottom: 0, left: 0, right: 1 }, borderSkipped: false, barThickness: 16,
+        borderRadius: 4, borderSkipped: "start", borderColor: surface, borderWidth: { top: 1, bottom: 1 }, categoryPercentage: 0.8, barPercentage: 0.9,
       })),
     },
     options: {
       ...opts, indexAxis: "y", onHover: dimOnHover, interaction: { mode: "index", intersect: false },
       plugins: {
         ...opts.plugins, legend: { ...opts.plugins.legend, display: players.length > 1 },
-        tooltip: { ...opts.plugins.tooltip, position: "beside", callbacks: { label: (c) => ` ${cap(players[c.datasetIndex])}: ${c.raw} decks`, footer: (items) => items.length > 1 ? `Total: ${items.reduce((s, i) => s + i.raw, 0)} decks` : "" } },
+        tooltip: { ...opts.plugins.tooltip, position: "besideDeck", callbacks: { label: (c) => { const p = players[c.datasetIndex]; return ` ${cap(p)}: ${c.raw}%  (${rows[c.dataIndex].byPlayer[p] || 0} of ${decksOf(p).length} decks)`; } } },
       },
       scales: {
-        x: { stacked: true, beginAtZero: true, ticks: { precision: 0 }, grid: { color: css("--grid") } },
-        y: { stacked: true, grid: { display: false }, ticks: { color: css("--text-primary"), autoSkip: false } },
+        x: { beginAtZero: true, suggestedMax: 10, ticks: { callback: (v) => v + "%" }, grid: { color: css("--grid") } },
+        y: { grid: { display: false }, ticks: { color: css("--text-primary"), autoSkip: false } },
       },
     },
   });
@@ -173,6 +176,7 @@ function cardUsage(ms) {
     u.decks.push(m.deck);
     u.byPlayer[m.deck.owner] = (u.byPlayer[m.deck.owner] || 0) + 1;
   }
+  for (const u of usage.values()) u.share = (p) => pct(u.byPlayer[p] || 0, decksOf(p).length);
   return [...usage.values()];
 }
 
@@ -188,22 +192,21 @@ function render() {
   const tile = (label, value, hint = "") => `<div class="tile"><div class="label">${label}</div><div class="value">${value}</div>${hint ? `<div class="hint">${hint}</div>` : ""}</div>`;
   $("tiles").innerHTML = [
     tile("Decks", ms.length),
-    tile("Unique cards", usage.length.toLocaleString(), "basic lands left out"),
-    tile("Total value", money(ms.reduce((s, m) => s + m.price, 0))),
     tile("Avg deck price", money(avg(ms.map((m) => m.price)) || 0)),
     tile("Avg mana value", fix2(avg(ms.map((m) => m.avgMv).filter(Number.isFinite)))),
-    ps.length > 1 ? tile("Cards all of you play", usage.filter((u) => ps.every((p) => u.byPlayer[p])).length.toLocaleString()) : tile("Cards in 5+ decks", usage.filter((u) => u.decks.length >= 5).length),
+    tile("Avg lands", fix2(avg(ms.map((m) => m.lands)))),
+    tile("Game changers per deck", fix2(avg(ms.map((m) => m.gc.length)))),
   ].join("");
 
   // By player
   $("byPlayerCard").hidden = ps.length === 1;
-  $("byPlayer").innerHTML = `<thead><tr><th>Player</th><th class="n">Decks</th><th class="n">Avg mana value</th><th class="n">Avg lands</th><th class="n">Avg price</th><th class="n">Total value</th><th class="n">Avg salt</th><th class="n">Decks with game changers</th><th>Top color</th><th>Priciest deck</th></tr></thead><tbody>` +
+  $("byPlayer").innerHTML = `<thead><tr><th>Player</th><th class="n">Decks</th><th class="n">Avg mana value</th><th class="n">Avg lands</th><th class="n">Avg price</th><th class="n">Avg salt</th><th class="n">Decks with game changers</th><th>Top color</th><th>Priciest deck</th></tr></thead><tbody>` +
     ps.map((p) => {
       const d = decksOf(p);
       const top = COLORS.map((c) => [c, d.filter((m) => m.ci.includes(c)).length]).sort((a, b) => b[1] - a[1])[0];
       const priciest = [...d].sort((a, b) => b.price - a.price)[0];
       const player = DATA.players.find((x) => x.name === p);
-      return `<tr><td class="win"><a href="https://archidekt.com/u/${esc(player.archidekt)}" target="_blank" rel="noopener">${swatch(p)}</a></td><td class="n">${d.length}</td><td class="n">${fix2(avg(d.map((m) => m.avgMv).filter(Number.isFinite)))}</td><td class="n">${fix2(avg(d.map((m) => m.lands)))}</td><td class="n">${money(avg(d.map((m) => m.price)) || 0)}</td><td class="n">${money(d.reduce((s, m) => s + m.price, 0))}</td><td class="n">${fix2(avg(d.map((m) => m.salt)))}</td><td class="n">${d.filter((m) => m.gc.length).length}</td><td>${top ? `${pips(top[0])} <span class="muted">${Math.round(pct(top[1], d.length))}%</span>` : ""}</td><td>${priciest ? `${esc(priciest.deck.name)} <span class="muted">${money(priciest.price)}</span>` : ""}</td></tr>`;
+      return `<tr><td class="win"><a href="https://archidekt.com/u/${esc(player.archidekt)}" target="_blank" rel="noopener">${swatch(p)}</a></td><td class="n">${d.length}</td><td class="n">${fix2(avg(d.map((m) => m.avgMv).filter(Number.isFinite)))}</td><td class="n">${fix2(avg(d.map((m) => m.lands)))}</td><td class="n">${money(avg(d.map((m) => m.price)) || 0)}</td><td class="n">${fix2(avg(d.map((m) => m.salt)))}</td><td class="n">${Math.round(pct(d.filter((m) => m.gc.length).length, d.length))}%</td><td>${top ? `${pips(top[0])} <span class="muted">${Math.round(pct(top[1], d.length))}%</span>` : ""}</td><td>${priciest ? `${esc(priciest.deck.name)} <span class="muted">${money(priciest.price)}</span>` : ""}</td></tr>`;
     }).join("") + "</tbody>";
 
   // Distribution charts (share of each player's decks, so deck counts don't skew them)
@@ -217,14 +220,16 @@ function render() {
   groupedBars("mvChart", mv.map((b) => b[2]), ps, (p, i) => share(p, inMv(i)), { unit: "%", detail: (p, i) => count(p, inMv(i)) });
   groupedBars("roleChart", ROLES.map((r) => r[1]), ps, (p, i) => avg(decksOf(p).map((m) => m.roles[ROLES[i][0]])) || 0);
 
-  const byCount = [...usage].sort((a, b) => b.decks.length - a.decks.length || a.c.name.localeCompare(b.c.name));
-  cardBars("topCardsChart", byCount.slice(0, 15), ps);
-  cardBars("gcChart", byCount.filter((u) => u.c.gc).slice(0, 15), ps);
+  // Ranked by the average share across the players shown, so each player counts equally.
+  const meanShare = (u) => avg(ps.map((p) => u.share(p)));
+  const byShare = usage.map((u) => [u, meanShare(u)]).sort((a, b) => b[1] - a[1] || a[0].c.name.localeCompare(b[0].c.name)).map(([u]) => u);
+  cardBars("topCardsChart", byShare.slice(0, 12), ps);
+  cardBars("gcChart", byShare.filter((u) => u.c.gc).slice(0, 12), ps);
 
   renderDeckTable();
   renderCardTable(usage);
   const updated = new Date(DATA.fetchedAt);
-  $("status").textContent = `${metrics.length} decks · updated ${updated.toLocaleDateString(undefined, { month: "short", day: "numeric" })}, ${updated.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}`;
+  $("deckStatus").textContent = `${metrics.length} Commander-legal decks${hiddenCount ? ` (${hiddenCount} others left out)` : ""} · updated ${updated.toLocaleDateString(undefined, { month: "short", day: "numeric" })}, ${updated.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}`;
 }
 
 const DECK_COLS = [
@@ -285,22 +290,16 @@ document.addEventListener("mousemove", (e) => {
   preview.style.left = x + "px"; preview.style.top = Math.max(8, Math.min(e.clientY - h / 2, innerHeight - h - 8)) + "px";
 });
 
-// Player filter, palette (shared with the games page), info popovers
+// Draw only while the view is showing (charts can't measure a hidden canvas). A
+// change made while it's hidden, such as a new palette, redraws on the next visit.
+const view = document.querySelector('section[data-view="decks"]');
+let stale = true;
+function requestRender() { stale = true; if (!view.hidden) { stale = false; render(); } }
+window.addEventListener("viewchange", (e) => { if (e.detail === "decks" && stale) requestRender(); });
 $("playerPick").addEventListener("change", (e) => { selected = e.target.value; localStorage.setItem(PLAYER_KEY, selected); render(); });
-function applyPalette(name) {
-  if (!PALETTES.includes(name)) name = "jewel";
-  document.querySelector(".viz-root").dataset.palette = name;
-  document.querySelector(`input[name=palette][value=${name}]`).checked = true;
-}
-applyPalette(localStorage.getItem(PALETTE_KEY));
-document.querySelectorAll("input[name=palette]").forEach((r) => r.addEventListener("change", () => { localStorage.setItem(PALETTE_KEY, r.value); applyPalette(r.value); render(); }));
-document.addEventListener("click", (e) => {
-  const btn = e.target.closest(".info-btn");
-  document.querySelectorAll(".info.open").forEach((el) => { if (!btn || el !== btn.parentElement) { el.classList.remove("open"); el.querySelector(".info-btn").setAttribute("aria-expanded", "false"); } });
-  if (btn) btn.setAttribute("aria-expanded", String(btn.parentElement.classList.toggle("open")));
-});
-document.addEventListener("keydown", (e) => { if (e.key === "Escape") document.querySelectorAll(".info.open").forEach((el) => el.classList.remove("open")); });
-window.matchMedia("(prefers-color-scheme: dark)").addEventListener("change", render);
+// app.js applies the palette; this just redraws in the new colors.
+document.querySelectorAll("input[name=palette]").forEach((r) => r.addEventListener("change", requestRender));
+window.matchMedia("(prefers-color-scheme: dark)").addEventListener("change", requestRender);
 
-render();
+requestRender();
 })();

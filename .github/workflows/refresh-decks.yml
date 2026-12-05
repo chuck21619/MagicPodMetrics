@@ -1,0 +1,36 @@
+name: Refresh deck data
+
+on:
+  schedule:
+    - cron: "0 9 * * *" # nightly, 09:00 UTC
+  workflow_dispatch: # lets you run it by hand from the Actions tab
+
+permissions:
+  contents: write
+
+concurrency:
+  group: refresh-decks
+  cancel-in-progress: false
+
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Download decks from Archidekt
+        run: node scripts/fetch-decks.mjs --full
+      - name: Commit if anything changed
+        run: |
+          if git diff --quiet -- data/decks.js; then
+            echo "No changes"
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/decks.js
+          git commit -m "Refresh deck data"
+          git push

@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Magic Pod Metrics · Decks</title>
+  <link rel="stylesheet" href="styles.css" />
+  <link rel="stylesheet" href="decks.css" />
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+</head>
+<body>
+  <div class="viz-root">
+    <header class="topbar">
+      <div>
+        <nav class="pages"><a href="index.html">Games</a><a href="decks.html" aria-current="page">Decks</a></nav>
+        <h1>Magic Pod Metrics</h1>
+        <p class="sub" id="status">Loading decks…</p>
+      </div>
+      <div class="controls">
+        <fieldset class="palette-pick" aria-label="Color palette">
+          <label class="pal-opt" title="Jewel"><input type="radio" name="palette" value="jewel" aria-label="Jewel colors" /><span class="pal-dots"><i style="background:#7357d8"></i><i style="background:#b38700"></i><i style="background:#14a07f"></i></span></label>
+          <label class="pal-opt" title="Classic"><input type="radio" name="palette" value="classic" aria-label="Classic colors" /><span class="pal-dots"><i style="background:#2a78d6"></i><i style="background:#eb6834"></i><i style="background:#1baf7a"></i></span></label>
+          <label class="pal-opt" title="Bright"><input type="radio" name="palette" value="bright" aria-label="Bright colors" /><span class="pal-dots"><i style="background:#2a62d0"></i><i style="background:#d55181"></i><i style="background:#b38700"></i></span></label>
+        </fieldset>
+        <fieldset class="player-pick" id="playerPick" aria-label="Player"></fieldset>
+      </div>
+    </header>
+
+    <section class="grid">
+      <article class="card wide">
+        <div class="tiles" id="tiles"></div>
+      </article>
+
+      <article class="card wide" id="byPlayerCard">
+        <h2>By player</h2>
+        <div class="table-wrap"><table id="byPlayer"></table></div>
+      </article>
+
+      <article class="card">
+        <h2>Colors played<span class="info"><button type="button" class="info-btn" aria-label="About: Colors played" aria-expanded="false">i</button><span class="info-pop" role="tooltip">Share of each player's decks whose color identity includes the color.</span></span></h2>
+        <div class="chart"><canvas id="colorChart"></canvas></div>
+      </article>
+
+      <article class="card">
+        <h2>Colors per deck<span class="info"><button type="button" class="info-btn" aria-label="About: Colors per deck" aria-expanded="false">i</button><span class="info-pop" role="tooltip">Share of each player's decks by number of colors in the commander's color identity.</span></span></h2>
+        <div class="chart"><canvas id="sizeChart"></canvas></div>
+      </article>
+
+      <article class="card">
+        <h2>Average mana value<span class="info"><button type="button" class="info-btn" aria-label="About: Average mana value" aria-expanded="false">i</button><span class="info-pop" role="tooltip">Share of each player's decks by their average mana value (nonland cards, commander excluded).</span></span></h2>
+        <div class="chart"><canvas id="mvChart"></canvas></div>
+      </article>
+
+      <article class="card">
+        <h2>Roles per deck<span class="info"><button type="button" class="info-btn" aria-label="About: Roles per deck" aria-expanded="false">i</button><span class="info-pop" role="tooltip">Average number of cards per deck in each role. Roles come from Scryfall's card tags, which count generously.</span></span></h2>
+        <div class="chart"><canvas id="roleChart"></canvas></div>
+      </article>
+
+      <article class="card">
+        <h2>Most-played cards<span class="info"><button type="button" class="info-btn" aria-label="About: Most-played cards" aria-expanded="false">i</button><span class="info-pop" role="tooltip">Number of decks running each card (basic lands left out).</span></span></h2>
+        <div class="chart h-tall"><canvas id="topCardsChart"></canvas></div>
+      </article>
+
+      <article class="card">
+        <h2>Most-played game changers<span class="info"><button type="button" class="info-btn" aria-label="About: Most-played game changers" aria-expanded="false">i</button><span class="info-pop" role="tooltip">Cards on the Commander Game Changers list, by number of decks running them.</span></span></h2>
+        <div class="chart h-tall"><canvas id="gcChart"></canvas></div>
+      </article>
+
+      <article class="card wide">
+        <h2>All decks</h2>
+        <p class="note">Click a column to sort. Deck names open Archidekt.</p>
+        <div class="table-wrap scroll"><table id="deckTable" class="sortable"></table></div>
+      </article>
+
+      <article class="card wide">
+        <h2>Cards</h2>
+        <div class="filters">
+          <input type="search" id="cardSearch" placeholder="Search card name" />
+          <select id="cardType"><option value="">All types</option></select>
+          <label>In at least <select id="cardMin"><option>1</option><option selected>2</option><option>3</option><option>5</option><option>10</option></select> decks</label>
+          <span class="note" id="cardCount"></span>
+        </div>
+        <div class="table-wrap scroll"><table id="cardTable"></table></div>
+      </article>
+    </section>
+
+    <footer class="foot">
+      Deck lists from Archidekt, refreshed nightly. Prices are TCGplayer market prices.
+    </footer>
+  </div>
+  <div id="cardPreview" class="card-preview" hidden><img alt="" /></div>
+  <script src="data/decks.js"></script>
+  <script src="decks.js"></script>
+</body>
+</html>

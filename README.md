@@ -70,3 +70,24 @@ The sheet must stay shared as "anyone with the link can view".
 ## Hosting
 
 It's a static site, so GitHub Pages (or Netlify) can serve it as-is.
+
+## Decks page
+
+`decks.html` shows stats across every public Commander deck (90+ cards) the pod
+has on Archidekt. Players and their Archidekt usernames are listed at the top of
+[scripts/fetch-decks.mjs](scripts/fetch-decks.mjs).
+
+Archidekt doesn't allow browsers on other sites to read its API, so the deck
+data is downloaded ahead of time into `data/decks.js`. A GitHub Action
+([.github/workflows/refresh-decks.yml](.github/workflows/refresh-decks.yml))
+does this every night and commits the file only if something changed. To run it
+sooner, open the repo's **Actions** tab > **Refresh deck data** > **Run workflow**,
+or run it locally and push:
+
+```
+node scripts/fetch-decks.mjs          # only decks changed since the last run
+node scripts/fetch-decks.mjs --full   # everything, including fresh prices
+```
+
+Role counts (ramp, draw, removal…) come from the Scryfall card tags Archidekt
+returns. Prices are TCGplayer market prices.

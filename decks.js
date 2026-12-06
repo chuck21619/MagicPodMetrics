@@ -6,23 +6,20 @@
 const DATA = window.DECK_DATA;
 const COLORS = ["W", "U", "B", "R", "G"];
 const COLOR_NAME = { W: "White", U: "Blue", B: "Black", R: "Red", G: "Green", C: "Colorless" };
-const TYPES = ["Creature", "Planeswalker", "Battle", "Instant", "Sorcery", "Artifact", "Enchantment", "Land"];
 const ROLES = [["ramp", "Ramp"], ["draw", "Card draw"], ["removal", "Removal"], ["wipe", "Board wipes"], ["tutor", "Tutors"]];
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 const cap = (s) => (s.length <= 2 ? s.toUpperCase() : s.charAt(0).toUpperCase() + s.slice(1));
 const money = (n) => "$" + Math.round(n).toLocaleString();
-const money2 = (n) => "$" + n.toFixed(2);
 const fix2 = (n) => (Number.isFinite(n) ? n.toFixed(2) : "–");
 const avg = (xs) => (xs.length ? xs.reduce((s, x) => s + x, 0) / xs.length : NaN);
 const pct = (part, whole) => (whole ? (100 * part) / whole : 0);
-const imgUrl = (uid) => `https://cards.scryfall.io/normal/front/${uid[0]}/${uid[1]}/${uid}.jpg`;
 const pips = (ci) => `<span class="pips">${(ci ? ci.split("") : ["C"]).map((c) => `<span class="pip ${c}" title="${COLOR_NAME[c]}">${c}</span>`).join("")}</span>`;
 function css(name) { return getComputedStyle(document.querySelector(".viz-root")).getPropertyValue(name).trim(); }
 
 if (!DATA) { $("deckStatus").textContent = "No deck data yet. Run node scripts/fetch-decks.mjs"; return; }
-// Decks fetch-decks.mjs marks as unplayable (far from 100 cards, cards Commander doesn't allow…) are left out.
+// Decks fetch-decks.mjs marks (far from 100 cards, or duplicate cards) are left out.
 const DECKS = DATA.decks.filter((d) => !d.illegal);
 const hiddenCount = DATA.decks.length - DECKS.length;
 const PLAYERS = DATA.players.map((p) => p.name); // same order as the games page: chuck, dustin, pk
@@ -157,7 +154,6 @@ function cardBars(id, rows, players) {
 
 // ---- Rendering ----------------------------------------------------------
 let sort = { key: "updated", dir: -1 };
-const cardFilter = { q: "", type: "", min: 2 };
 
 const decksOf = (p) => metrics.filter((m) => m.deck.owner === p);
 
@@ -215,9 +211,8 @@ function render() {
   cardBars("gcChart", byShare.filter((u) => u.c.gc).slice(0, 12), ps);
 
   renderDeckTable();
-  renderCardTable(usage);
   const updated = new Date(DATA.fetchedAt);
-  $("deckStatus").textContent = `${metrics.length} decks${hiddenCount ? ` (${hiddenCount} unfinished or non-Commander left out)` : ""} · updated ${updated.toLocaleDateString(undefined, { month: "short", day: "numeric" })}, ${updated.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}`;
+  $("deckStatus").textContent = `${metrics.length} decks${hiddenCount ? ` (${hiddenCount} unfinished left out)` : ""} · updated ${updated.toLocaleDateString(undefined, { month: "short", day: "numeric" })}, ${updated.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}`;
 }
 
 const DECK_COLS = [
@@ -229,7 +224,6 @@ const DECK_COLS = [
   { key: "lands", label: "Lands", n: true, val: (m) => m.lands },
   { key: "creatures", label: "Creatures", n: true, val: (m) => m.creatures },
   ...ROLES.map(([k, label]) => ({ key: k, label, n: true, val: (m) => m.roles[k] })),
-  { key: "gc", label: "Game changers", n: true, val: (m) => m.gc.length, html: (m) => (m.gc.length ? `<span title="${esc(m.gc.join(", "))}">${m.gc.length}</span>` : "0") },
   { key: "salt", label: "Salt", n: true, val: (m) => m.salt, html: (m) => m.salt.toFixed(1) },
   { key: "price", label: "Price", n: true, val: (m) => m.price, html: (m) => money(m.price) },
   { key: "updated", label: "Updated", n: true, val: (m) => m.deck.updatedAt, html: (m) => m.deck.updatedAt.slice(0, 10) },
@@ -245,36 +239,6 @@ $("deckTable").addEventListener("click", (e) => {
   const k = th.dataset.sort;
   sort = { key: k, dir: sort.key === k ? -sort.dir : (k === "name" || k === "owner" ? 1 : -1) };
   renderDeckTable();
-});
-
-let lastUsage = [];
-function renderCardTable(usage = lastUsage) {
-  lastUsage = usage;
-  const q = cardFilter.q.toLowerCase();
-  const rows = usage.filter((u) => (!q || u.c.name.toLowerCase().includes(q)) && (!cardFilter.type || u.c.type === cardFilter.type) && u.decks.length >= cardFilter.min)
-    .sort((a, b) => b.decks.length - a.decks.length || b.c.price - a.c.price || a.c.name.localeCompare(b.c.name));
-  $("cardCount").textContent = `${rows.length.toLocaleString()} cards${rows.length > 300 ? " (showing 300)" : ""}`;
-  $("cardTable").innerHTML = `<thead><tr><th>Card</th><th>Type</th><th class="n">MV</th><th>Colors</th><th class="n">Price</th><th class="n">Decks</th>${PLAYERS.map((p) => `<th class="n pcol" style="--pc:${colorMap[p]}">${esc(cap(p))}</th>`).join("")}</tr></thead><tbody>` +
-    rows.slice(0, 300).map((u) => `<tr><td class="win" data-img="${u.c.img}">${esc(u.c.name)}${u.c.gc ? `<span class="tag gc-tag" title="Game Changer">GC</span>` : ""}</td><td class="cmd">${u.c.type}</td><td class="n">${u.c.type === "Land" ? "" : u.c.cmc}</td><td>${pips(u.c.ci)}</td><td class="n">${money2(u.c.price)}</td><td class="n" title="${esc(u.decks.map((d) => `${d.name} (${cap(d.owner)})`).join("\n"))}">${u.decks.length}</td>${PLAYERS.map((p) => `<td class="n">${u.byPlayer[p] || ""}</td>`).join("")}</tr>`).join("") + "</tbody>";
-}
-$("cardType").innerHTML += TYPES.map((t) => `<option>${t}</option>`).join("");
-let searchTimer;
-$("cardSearch").addEventListener("input", (e) => { clearTimeout(searchTimer); searchTimer = setTimeout(() => { cardFilter.q = e.target.value; renderCardTable(); }, 150); });
-$("cardType").addEventListener("change", (e) => { cardFilter.type = e.target.value; renderCardTable(); });
-$("cardMin").addEventListener("change", (e) => { cardFilter.min = +e.target.value; renderCardTable(); });
-
-// Card image on hover
-const preview = $("cardPreview");
-document.addEventListener("mouseover", (e) => {
-  const el = e.target.closest("[data-img]");
-  if (el) { preview.querySelector("img").src = imgUrl(el.dataset.img); preview.hidden = false; }
-});
-document.addEventListener("mouseout", (e) => { if (e.target.closest("[data-img]") && !e.relatedTarget?.closest?.("[data-img]")) preview.hidden = true; });
-document.addEventListener("mousemove", (e) => {
-  if (preview.hidden) return;
-  const w = 250, h = 345;
-  const x = e.clientX + 20 + w > innerWidth ? e.clientX - w - 20 : e.clientX + 20;
-  preview.style.left = x + "px"; preview.style.top = Math.max(8, Math.min(e.clientY - h / 2, innerHeight - h - 8)) + "px";
 });
 
 // Draw only while the view is showing (charts can't measure a hidden canvas). A

@@ -30,14 +30,3 @@ td .muted { color: var(--text-muted); font-size: 12px; }
 .pip.W { background: var(--mana-W); } .pip.U { background: var(--mana-U); } .pip.B { background: var(--mana-B); }
 .pip.R { background: var(--mana-R); } .pip.G { background: var(--mana-G); } .pip.C { background: var(--mana-C); }
 
-.filters { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; margin-top: 12px; font-size: 13px; color: var(--text-secondary); }
-.filters input, .filters select {
-  font: inherit; font-size: 14px; padding: 6px 10px; border-radius: 8px;
-  border: 1px solid var(--border); background: var(--page); color: var(--text-primary);
-}
-.filters input { min-width: 220px; }
-.filters .note { margin: 0; }
-.gc-tag { border-color: var(--text-muted); }
-
-.card-preview { position: fixed; z-index: 50; pointer-events: none; }
-.card-preview img { width: 244px; border-radius: 12px; box-shadow: 0 6px 24px rgb(0 0 0 / 0.35); display: block; }

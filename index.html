@@ -129,16 +129,6 @@
         <div class="table-wrap scroll"><table id="deckTable" class="sortable"></table></div>
       </article>
 
-      <article class="card wide">
-        <h2>Cards</h2>
-        <div class="filters">
-          <input type="search" id="cardSearch" placeholder="Search card name" />
-          <select id="cardType"><option value="">All types</option></select>
-          <label>In at least <select id="cardMin"><option>1</option><option selected>2</option><option>3</option><option>5</option><option>10</option></select> decks</label>
-          <span class="note" id="cardCount"></span>
-        </div>
-        <div class="table-wrap scroll"><table id="cardTable"></table></div>
-      </article>
     </section>
 
     <footer class="foot" data-view="decks" hidden>
@@ -175,7 +165,6 @@
       </form>
     </dialog>
   </div>
-  <div id="cardPreview" class="card-preview" hidden><img alt="" /></div>
   <script src="app.js"></script>
   <script src="views.js"></script>
 </body>

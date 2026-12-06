@@ -94,10 +94,9 @@ node scripts/fetch-decks.mjs --full   # re-download every deck
 
 Both also read Scryfall's daily card file for:
 - **Prices**: each card at its cheapest paper printing (TCGplayer market price).
-- **Legality**: a deck counts if it has 97–103 cards (commanders included), no
-  cards Commander doesn't allow at all (banned cards are fine), one copy of each
-  card (basics and "any number" cards aside), and every card inside the
-  commander's colors. The script prints each deck it leaves out and why.
+- **Which decks count**: 97–103 cards (commanders included) and one copy of each
+  card (basics and "any number" cards aside). The script prints each deck it
+  leaves out and why.
 
 Role counts (ramp, draw, removal…) come from the Scryfall card tags Archidekt
 returns.

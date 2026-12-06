@@ -2,9 +2,9 @@
 // data/decks.js for the Decks view. Run from the repo root:
 //   node scripts/fetch-decks.mjs          only downloads decks changed since the last run
 //   node scripts/fetch-decks.mjs --full   re-downloads every deck from Archidekt
-// Either way, prices and Commander legality come fresh from Scryfall's daily card file:
-// each card is priced at its cheapest paper printing, and decks that aren't
-// close to a Commander deck are marked so the page leaves them out.
+// Either way, prices come fresh from Scryfall's daily card file (each card at its
+// cheapest paper printing), and decks that are far from 100 cards or run duplicates
+// are marked so the page leaves them out.
 // A GitHub Action runs it nightly with --full (.github/workflows/refresh-decks.yml).
 import { writeFileSync, readFileSync, existsSync, mkdirSync } from "node:fs";
 
@@ -71,7 +71,6 @@ function slimCard(e) {
     gc: o.gameChanger || undefined,
     salt: o.salt ? +o.salt.toFixed(2) : undefined,
     price: e.card.prices?.tcg || e.card.prices?.ck || 0,
-    img: e.card.uid,
   };
 }
 function COLORS_STR(arr) { return "WUBRG".split("").filter((c) => arr.includes(c)).join(""); }
@@ -130,13 +129,12 @@ for (const player of PLAYERS) {
   }
 }
 
-// ---- Scryfall: cheapest printing and Commander legality ---------------------
+// ---- Scryfall: cheapest printing --------------------------------------------
 // Streams Scryfall's "default cards" file (every printing, ~80 MB gzipped) and keeps,
 // for each card name in our decks: the lowest paper price across all printings
-// (nonfoil, foil or etched), its Commander legality, and whether the card says a
-// deck can have any number of copies.
+// (nonfoil, foil or etched), and whether the card says a deck can have any number
+// of copies.
 const NOT_CARDS = new Set(["token", "double_faced_token", "emblem", "art_series", "vanguard", "scheme", "planar"]);
-const LEGAL_RANK = { banned: 3, legal: 2, restricted: 1, not_legal: 0 };
 async function loadScryfall(names) {
   const list = await getJson("https://api.scryfall.com/bulk-data");
   const bulk = list.data.find((b) => b.type === "default_cards");
@@ -147,9 +145,7 @@ async function loadScryfall(names) {
     if (!line.trim()) return;
     const c = JSON.parse(line);
     if (!names.has(c.name) || NOT_CARDS.has(c.layout) || c.set_type === "memorabilia") return;
-    const e = info.get(c.name) || { price: Infinity, legal: "not_legal", any: false };
-    const legal = c.legalities?.commander || "not_legal";
-    if (LEGAL_RANK[legal] > LEGAL_RANK[e.legal]) e.legal = legal; // banned wins, then legal
+    const e = info.get(c.name) || { price: Infinity, any: false };
     const text = c.oracle_text ?? (c.card_faces || []).map((f) => f.oracle_text || "").join("\n");
     if (/a deck can have (any number of|up to \w+) cards named/i.test(text)) e.any = true;
     if (c.games?.includes("paper") && !c.digital && !c.oversized && c.border_color !== "gold") {
@@ -178,20 +174,14 @@ for (const c of Object.values(cards)) {
   if (Number.isFinite(s.price)) c.price = s.price;
 }
 
-// Counted if it's close to a Commander deck: 97–103 cards counting the commander(s),
-// no cards Commander doesn't allow at all (banned cards are fine), singleton (basics
-// and "any number" cards aside), and inside the commander's color identity. Cards
-// Scryfall doesn't know are given the benefit of the doubt.
+// Counted if it has 97–103 cards (commanders included) and one copy of each card
+// (basics and "any number" cards aside). Banned, off-color and non-Commander cards are fine.
 function deckProblem(d) {
   const size = d.cards.reduce((s, [, q]) => s + q, 0);
   if (size < 97 || size > 103) return `${size} cards`;
-  if (!d.commanders.length) return "no commander";
-  const ci = new Set(d.commanders.flatMap((k) => cards[k].ci.split("")));
   for (const [k, q] of d.cards) {
-    const c = cards[k], s = scry.get(c.name);
-    if (s?.legal === "not_legal") return `${c.name} isn't allowed in Commander`;
-    if (q > 1 && !c.basic && !s?.any) return `${q} copies of ${c.name}`;
-    if ([...c.ci].some((x) => !ci.has(x))) return `${c.name} is outside the commander's colors`;
+    const c = cards[k];
+    if (q > 1 && !c.basic && !scry.get(c.name)?.any) return `${q} copies of ${c.name}`;
   }
   return undefined;
 }

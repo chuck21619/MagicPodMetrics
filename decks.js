@@ -8,7 +8,6 @@ const COLORS = ["W", "U", "B", "R", "G"];
 const COLOR_NAME = { W: "White", U: "Blue", B: "Black", R: "Red", G: "Green", C: "Colorless" };
 const TYPES = ["Creature", "Planeswalker", "Battle", "Instant", "Sorcery", "Artifact", "Enchantment", "Land"];
 const ROLES = [["ramp", "Ramp"], ["draw", "Card draw"], ["removal", "Removal"], ["wipe", "Board wipes"], ["tutor", "Tutors"]];
-const PLAYER_KEY = "magicpod.deckPlayer";
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
@@ -23,7 +22,7 @@ const pips = (ci) => `<span class="pips">${(ci ? ci.split("") : ["C"]).map((c) =
 function css(name) { return getComputedStyle(document.querySelector(".viz-root")).getPropertyValue(name).trim(); }
 
 if (!DATA) { $("deckStatus").textContent = "No deck data yet. Run node scripts/fetch-decks.mjs"; return; }
-// Decks that aren't Commander-legal (wrong size, banned cards…) are left out; fetch-decks.mjs marks them.
+// Decks fetch-decks.mjs marks as unplayable (far from 100 cards, cards Commander doesn't allow…) are left out.
 const DECKS = DATA.decks.filter((d) => !d.illegal);
 const hiddenCount = DATA.decks.length - DECKS.length;
 const PLAYERS = DATA.players.map((p) => p.name); // same order as the games page: chuck, dustin, pk
@@ -157,14 +156,10 @@ function cardBars(id, rows, players) {
 }
 
 // ---- Rendering ----------------------------------------------------------
-let selected = localStorage.getItem(PLAYER_KEY);
-if (!PLAYERS.includes(selected)) selected = "all";
 let sort = { key: "updated", dir: -1 };
 const cardFilter = { q: "", type: "", min: 2 };
 
-const players = () => (selected === "all" ? PLAYERS : [selected]);
 const decksOf = (p) => metrics.filter((m) => m.deck.owner === p);
-const visible = () => metrics.filter((m) => players().includes(m.deck.owner));
 
 function cardUsage(ms) {
   const usage = new Map();
@@ -180,15 +175,9 @@ function cardUsage(ms) {
   return [...usage.values()];
 }
 
-function renderPlayerPick() {
-  $("playerPick").innerHTML = ["all", ...PLAYERS].map((p) => `
-    <label class="pal-opt"><input type="radio" name="player" value="${p}" ${p === selected ? "checked" : ""} />${p === "all" ? "Everyone" : swatch(p)}</label>`).join("");
-}
-
 function render() {
   assignColors();
-  renderPlayerPick();
-  const ps = players(), ms = visible(), usage = cardUsage(ms);
+  const ps = PLAYERS, ms = metrics, usage = cardUsage(ms);
   const tile = (label, value, hint = "") => `<div class="tile"><div class="label">${label}</div><div class="value">${value}</div>${hint ? `<div class="hint">${hint}</div>` : ""}</div>`;
   $("tiles").innerHTML = [
     tile("Decks", ms.length),
@@ -199,7 +188,6 @@ function render() {
   ].join("");
 
   // By player
-  $("byPlayerCard").hidden = ps.length === 1;
   $("byPlayer").innerHTML = `<thead><tr><th>Player</th><th class="n">Decks</th><th class="n">Avg mana value</th><th class="n">Avg lands</th><th class="n">Avg price</th><th class="n">Avg salt</th><th class="n">Decks with game changers</th><th>Top color</th><th>Priciest deck</th></tr></thead><tbody>` +
     ps.map((p) => {
       const d = decksOf(p);
@@ -229,7 +217,7 @@ function render() {
   renderDeckTable();
   renderCardTable(usage);
   const updated = new Date(DATA.fetchedAt);
-  $("deckStatus").textContent = `${metrics.length} Commander-legal decks${hiddenCount ? ` (${hiddenCount} others left out)` : ""} · updated ${updated.toLocaleDateString(undefined, { month: "short", day: "numeric" })}, ${updated.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}`;
+  $("deckStatus").textContent = `${metrics.length} decks${hiddenCount ? ` (${hiddenCount} unfinished or non-Commander left out)` : ""} · updated ${updated.toLocaleDateString(undefined, { month: "short", day: "numeric" })}, ${updated.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}`;
 }
 
 const DECK_COLS = [
@@ -248,7 +236,7 @@ const DECK_COLS = [
 ];
 function renderDeckTable() {
   const col = DECK_COLS.find((c) => c.key === sort.key);
-  const rows = [...visible()].sort((a, b) => { const x = col.val(a), y = col.val(b); return (x > y ? 1 : x < y ? -1 : 0) * sort.dir; });
+  const rows = [...metrics].sort((a, b) => { const x = col.val(a), y = col.val(b); return (x > y ? 1 : x < y ? -1 : 0) * sort.dir; });
   $("deckTable").innerHTML = `<thead><tr>${DECK_COLS.map((c) => `<th class="${c.n ? "n" : ""}" ${c.val ? `data-sort="${c.key}"` : ""}>${c.label}${sort.key === c.key ? (sort.dir > 0 ? " ▲" : " ▼") : ""}</th>`).join("")}</tr></thead><tbody>` +
     rows.map((m) => `<tr>${DECK_COLS.map((c) => `<td class="${c.n ? "n" : ""}">${c.html ? c.html(m) : c.val(m)}</td>`).join("")}</tr>`).join("") + "</tbody>";
 }
@@ -266,9 +254,8 @@ function renderCardTable(usage = lastUsage) {
   const rows = usage.filter((u) => (!q || u.c.name.toLowerCase().includes(q)) && (!cardFilter.type || u.c.type === cardFilter.type) && u.decks.length >= cardFilter.min)
     .sort((a, b) => b.decks.length - a.decks.length || b.c.price - a.c.price || a.c.name.localeCompare(b.c.name));
   $("cardCount").textContent = `${rows.length.toLocaleString()} cards${rows.length > 300 ? " (showing 300)" : ""}`;
-  const ps = players();
-  $("cardTable").innerHTML = `<thead><tr><th>Card</th><th>Type</th><th class="n">MV</th><th>Colors</th><th class="n">Price</th><th class="n">Decks</th>${ps.length > 1 ? ps.map((p) => `<th class="n pcol" style="--pc:${colorMap[p]}">${esc(cap(p))}</th>`).join("") : ""}</tr></thead><tbody>` +
-    rows.slice(0, 300).map((u) => `<tr><td class="win" data-img="${u.c.img}">${esc(u.c.name)}${u.c.gc ? `<span class="tag gc-tag" title="Game Changer">GC</span>` : ""}</td><td class="cmd">${u.c.type}</td><td class="n">${u.c.type === "Land" ? "" : u.c.cmc}</td><td>${pips(u.c.ci)}</td><td class="n">${money2(u.c.price)}</td><td class="n" title="${esc(u.decks.map((d) => `${d.name} (${cap(d.owner)})`).join("\n"))}">${u.decks.length}</td>${ps.length > 1 ? ps.map((p) => `<td class="n">${u.byPlayer[p] || ""}</td>`).join("") : ""}</tr>`).join("") + "</tbody>";
+  $("cardTable").innerHTML = `<thead><tr><th>Card</th><th>Type</th><th class="n">MV</th><th>Colors</th><th class="n">Price</th><th class="n">Decks</th>${PLAYERS.map((p) => `<th class="n pcol" style="--pc:${colorMap[p]}">${esc(cap(p))}</th>`).join("")}</tr></thead><tbody>` +
+    rows.slice(0, 300).map((u) => `<tr><td class="win" data-img="${u.c.img}">${esc(u.c.name)}${u.c.gc ? `<span class="tag gc-tag" title="Game Changer">GC</span>` : ""}</td><td class="cmd">${u.c.type}</td><td class="n">${u.c.type === "Land" ? "" : u.c.cmc}</td><td>${pips(u.c.ci)}</td><td class="n">${money2(u.c.price)}</td><td class="n" title="${esc(u.decks.map((d) => `${d.name} (${cap(d.owner)})`).join("\n"))}">${u.decks.length}</td>${PLAYERS.map((p) => `<td class="n">${u.byPlayer[p] || ""}</td>`).join("")}</tr>`).join("") + "</tbody>";
 }
 $("cardType").innerHTML += TYPES.map((t) => `<option>${t}</option>`).join("");
 let searchTimer;
@@ -296,7 +283,6 @@ const view = document.querySelector('section[data-view="decks"]');
 let stale = true;
 function requestRender() { stale = true; if (!view.hidden) { stale = false; render(); } }
 window.addEventListener("viewchange", (e) => { if (e.detail === "decks" && stale) requestRender(); });
-$("playerPick").addEventListener("change", (e) => { selected = e.target.value; localStorage.setItem(PLAYER_KEY, selected); render(); });
 // app.js applies the palette; this just redraws in the new colors.
 document.querySelectorAll("input[name=palette]").forEach((r) => r.addEventListener("change", requestRender));
 window.matchMedia("(prefers-color-scheme: dark)").addEventListener("change", requestRender);

@@ -74,8 +74,8 @@ It's a static site, so GitHub Pages (or Netlify) can serve it as-is.
 ## Decks view
 
 The **Decks** link (`index.html#decks`) switches the same page to stats across
-every public, Commander-legal deck the pod has on Archidekt. The two views live
-in one page so switching never reloads it: `app.js` runs Games, `decks.js` runs
+every public Commander deck the pod has on Archidekt. The two views live
+in one page so switching never reloads it (or adds to the browser's history): `app.js` runs Games, `decks.js` runs
 Decks, and `views.js` switches between them (loading the deck data the first
 time Decks opens). Players and their Archidekt usernames are listed at the top of
 [scripts/fetch-decks.mjs](scripts/fetch-decks.mjs).
@@ -94,10 +94,10 @@ node scripts/fetch-decks.mjs --full   # re-download every deck
 
 Both also read Scryfall's daily card file for:
 - **Prices**: each card at its cheapest paper printing (TCGplayer market price).
-- **Legality**: a deck counts only with exactly 100 cards (commanders included),
-  no banned or non-Commander cards, one copy of each card (basics and "any number"
-  cards aside), and every card inside the commander's colors. The script prints
-  each deck it leaves out and why.
+- **Legality**: a deck counts if it has 97–103 cards (commanders included), no
+  cards Commander doesn't allow at all (banned cards are fine), one copy of each
+  card (basics and "any number" cards aside), and every card inside the
+  commander's colors. The script prints each deck it leaves out and why.
 
 Role counts (ramp, draw, removal…) come from the Scryfall card tags Archidekt
 returns.

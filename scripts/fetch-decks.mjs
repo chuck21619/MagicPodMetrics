@@ -4,7 +4,7 @@
 //   node scripts/fetch-decks.mjs --full   re-downloads every deck from Archidekt
 // Either way, prices and Commander legality come fresh from Scryfall's daily card file:
 // each card is priced at its cheapest paper printing, and decks that aren't
-// Commander-legal are marked so the page leaves them out.
+// close to a Commander deck are marked so the page leaves them out.
 // A GitHub Action runs it nightly with --full (.github/workflows/refresh-decks.yml).
 import { writeFileSync, readFileSync, existsSync, mkdirSync } from "node:fs";
 
@@ -178,17 +178,18 @@ for (const c of Object.values(cards)) {
   if (Number.isFinite(s.price)) c.price = s.price;
 }
 
-// Commander-legal: exactly 100 cards counting the commander(s), every card legal in
-// Commander, singleton (basics and "any number" cards aside), and inside the
-// commander's color identity. Cards Scryfall doesn't know are given the benefit of the doubt.
+// Counted if it's close to a Commander deck: 97–103 cards counting the commander(s),
+// no cards Commander doesn't allow at all (banned cards are fine), singleton (basics
+// and "any number" cards aside), and inside the commander's color identity. Cards
+// Scryfall doesn't know are given the benefit of the doubt.
 function deckProblem(d) {
   const size = d.cards.reduce((s, [, q]) => s + q, 0);
-  if (size !== 100) return `${size} cards`;
+  if (size < 97 || size > 103) return `${size} cards`;
   if (!d.commanders.length) return "no commander";
   const ci = new Set(d.commanders.flatMap((k) => cards[k].ci.split("")));
   for (const [k, q] of d.cards) {
     const c = cards[k], s = scry.get(c.name);
-    if (s && s.legal !== "legal") return `${c.name} is ${s.legal.replace("_", " ")}`;
+    if (s?.legal === "not_legal") return `${c.name} isn't allowed in Commander`;
     if (q > 1 && !c.basic && !s?.any) return `${q} copies of ${c.name}`;
     if ([...c.ci].some((x) => !ci.has(x))) return `${c.name} is outside the commander's colors`;
   }
@@ -200,7 +201,7 @@ for (const d of decks) {
   if (problem) d.illegal = problem;
 }
 const illegal = decks.filter((d) => d.illegal);
-console.log(`Scryfall: priced ${Object.keys(cards).length - unmatched} cards (${unmatched} not found). ${illegal.length} decks aren't Commander-legal:`);
+console.log(`Scryfall: priced ${Object.keys(cards).length - unmatched} cards (${unmatched} not found). ${illegal.length} decks left out:`);
 for (const d of illegal) console.log(`  ${d.owner} · ${d.name}: ${d.illegal}`);
 
 // One deck / card per line so day-to-day git diffs stay small.

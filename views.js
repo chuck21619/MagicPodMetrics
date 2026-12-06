@@ -2,7 +2,7 @@
 // never reloads (or flashes) the page. Each view's code stays in its own file:
 // app.js runs the Games view; decks.js and its data (data/decks.js, ~2 MB) load
 // the first time the Decks view is opened. The URL hash (#games / #decks) picks
-// the view, so links, reloads and the Back button all work.
+// the view, so links and reloads work.
 (() => {
   const loadScript = (src) => new Promise((resolve, reject) => {
     const s = document.createElement("script");
@@ -34,7 +34,18 @@
     window.dispatchEvent(new CustomEvent("viewchange", { detail: view }));
   }
 
-  window.addEventListener("hashchange", () => { show(); window.scrollTo(0, 0); });
+  // Switching views replaces the current history entry instead of adding one, so
+  // Back leaves the site rather than stepping through Games/Decks switches. The
+  // hash still updates, so a reload stays on the same view.
+  document.querySelectorAll("[data-nav]").forEach((a) => a.addEventListener("click", (e) => {
+    if (e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return; // let new-tab clicks through
+    e.preventDefault();
+    if (location.hash === a.hash) return;
+    history.replaceState(null, "", a.hash);
+    show();
+    window.scrollTo(0, 0);
+  }));
+  window.addEventListener("hashchange", () => { show(); window.scrollTo(0, 0); }); // hash typed by hand
   // Start fetching the deck data as soon as the pointer reaches the Decks link.
   document.querySelector('[data-nav="decks"]').addEventListener("pointerenter", loadDecks, { once: true });
   show();

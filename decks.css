@@ -1,4 +1,4 @@
-/* Extras for decks.html, built on styles.css */
+/* Extras for the Decks view, built on styles.css */
 .viz-root { --mana-W: #e3c55a; --mana-U: #2a78d6; --mana-B: #4b4a47; --mana-R: #e34948; --mana-G: #2d8a2d; --mana-C: #a9a7a0; }
 @media (prefers-color-scheme: dark) {
   .viz-root { --mana-W: #e8d48b; --mana-U: #3987e5; --mana-B: #8f8e86; --mana-R: #e66767; --mana-G: #3faa3f; --mana-C: #b9b7ae; }
@@ -10,10 +10,6 @@
 .tile .label { font-size: 13px; color: var(--text-secondary); }
 .tile .value { font-size: 24px; font-weight: 700; font-variant-numeric: tabular-nums; margin-top: 2px; }
 .tile .hint { font-size: 12px; color: var(--text-muted); }
-
-.player-pick { display: flex; gap: 4px; border: 0; margin: 0; padding: 0; }
-.player-pick .pal-opt { font-size: 14px; font-weight: 600; }
-.player-pick .pal-opt input { display: none; }
 
 .table-wrap.scroll { max-height: 70vh; overflow: auto; }
 .table-wrap.scroll th { position: sticky; top: 0; background: var(--surface-1); z-index: 1; }
@@ -45,6 +41,3 @@ td .muted { color: var(--text-muted); font-size: 12px; }
 
 .card-preview { position: fixed; z-index: 50; pointer-events: none; }
 .card-preview img { width: 244px; border-radius: 12px; box-shadow: 0 6px 24px rgb(0 0 0 / 0.35); display: block; }
-/* Let the player buttons drop to a new line on narrow screens (Decks view only). */
-.controls:has(.player-pick:not([hidden])) { flex-wrap: wrap; }
-.player-pick { flex-wrap: wrap; }

@@ -46,6 +46,9 @@
 
 * { box-sizing: border-box; }
 html, body { margin: 0; }
+/* The page behind .viz-root: Safari paints it in the iPhone's notch / status-bar margins. */
+html { background: #f3f2ef; color-scheme: light dark; }
+@media (prefers-color-scheme: dark) { html { background: #111110; } }
 body { font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
 
 .viz-root {

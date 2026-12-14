@@ -139,7 +139,7 @@ function cardBars(id, rows, players) {
       })),
     },
     options: {
-      ...opts, indexAxis: "y", onHover: dimOnHover, interaction: { mode: "index", intersect: false },
+      ...opts, indexAxis: "y", onHover: dimOnHover, interaction: { mode: "index", axis: "y", intersect: false },
       plugins: {
         ...opts.plugins, legend: { ...opts.plugins.legend, display: players.length > 1 },
         tooltip: { ...opts.plugins.tooltip, position: "besideDeck", callbacks: { label: (c) => { const p = players[c.datasetIndex]; return ` ${cap(p)}: ${c.raw}%  (${rows[c.dataIndex].byPlayer[p] || 0} of ${decksOf(p).length} decks)`; } } },

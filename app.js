@@ -561,6 +561,7 @@ function openLogForm() {
   form.note.value = "";
   form.passcode.value = localStorage.getItem(PASS_KEY) || "";
   document.getElementById("passRow").hidden = !!localStorage.getItem(PASS_KEY);
+  document.getElementById("playerRows").innerHTML = ""; // start blank: don't carry over the last game's decks, winners or 1st
   renderPlayerRows();
   dlg.showModal();
 }

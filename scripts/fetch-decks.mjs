@@ -36,9 +36,10 @@ async function getJson(url) {
     const res = await fetch(url, { headers: { "User-Agent": "MagicPodMetrics/1.0", Accept: "application/json" } });
     if (res.ok) return res.json();
     status = res.status;
-    if (status !== 429 && status < 500) throw new Error(`${status} ${res.statusText} for ${url}`);
-    const wait = (Number(res.headers.get("retry-after")) || 5 * attempt) * 1000; // rate limited: back off
-    console.log(`  ${status} from Archidekt, retrying in ${wait / 1000}s`);
+    // 403 too: Archidekt's bot protection sometimes refuses a GitHub runner for a while.
+    if (status !== 429 && status !== 403 && status < 500) throw new Error(`${status} ${res.statusText} for ${url}`);
+    const wait = (Number(res.headers.get("retry-after")) || (status === 403 ? 20 : 5) * attempt) * 1000; // back off, longer for a block
+    console.log(`  ${status} from ${new URL(url).host}, retrying in ${wait / 1000}s`);
     await sleep(wait);
   }
   throw new Error(`Gave up on ${url} (last status ${status})`);
